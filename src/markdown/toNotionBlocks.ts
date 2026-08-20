@@ -1,8 +1,60 @@
 import type { BlockObjectRequest } from "@notionhq/client";
 import type { LanguageRequest } from "@notionhq/client/build/src/api-endpoints.js";
 
-function createRichText(content: string) {
-  return [{ type: "text" as const, text: { content } }];
+type RichTextItem = {
+  type: "text";
+  text: { content: string; link?: { url: string } };
+  annotations?: { bold?: boolean; italic?: boolean; code?: boolean };
+};
+
+function plainText(content: string): RichTextItem {
+  return { type: "text", text: { content } };
+}
+
+// 코드블록 안 내용은 마크다운으로 해석하면 안 되므로(예: 코드 안의 `*`, `` ` ``가
+// 그대로 남아야 함) 별도로 파싱 없이 통째로 넣는다.
+function createPlainRichText(content: string): RichTextItem[] {
+  return [plainText(content)];
+}
+
+// 굵게(**text**), 기울임(*text*, _text_), 인라인 코드(`text`), 링크([text](url))만
+// 지원한다 — 개발 일지 본문에서 실제로 쓰이는 범위로 충분.
+const INLINE_MARKDOWN = /\*\*(.+?)\*\*|`([^`]+?)`|\*(.+?)\*|_(.+?)_|\[([^\]]+?)\]\(([^)]+?)\)/g;
+
+function createRichText(content: string): RichTextItem[] {
+  const segments: RichTextItem[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  INLINE_MARKDOWN.lastIndex = 0;
+  while ((match = INLINE_MARKDOWN.exec(content)) !== null) {
+    if (match.index > lastIndex) {
+      segments.push(plainText(content.slice(lastIndex, match.index)));
+    }
+
+    const [, bold, code, italicStar, italicUnderscore, linkText, linkUrl] = match;
+    if (bold !== undefined) {
+      segments.push({ type: "text", text: { content: bold }, annotations: { bold: true } });
+    } else if (code !== undefined) {
+      segments.push({ type: "text", text: { content: code }, annotations: { code: true } });
+    } else if (italicStar !== undefined || italicUnderscore !== undefined) {
+      segments.push({
+        type: "text",
+        text: { content: italicStar ?? italicUnderscore },
+        annotations: { italic: true }
+      });
+    } else if (linkText !== undefined && linkUrl !== undefined) {
+      segments.push({ type: "text", text: { content: linkText, link: { url: linkUrl } } });
+    }
+
+    lastIndex = INLINE_MARKDOWN.lastIndex;
+  }
+
+  if (lastIndex < content.length) {
+    segments.push(plainText(content.slice(lastIndex)));
+  }
+
+  return segments.length > 0 ? segments : [plainText(content)];
 }
 
 function normalizeLanguage(language: string): LanguageRequest {
@@ -37,7 +89,7 @@ export function toNotionBlocks(markdown: string): BlockObjectRequest[] {
         type: "code",
         code: {
           language,
-          rich_text: createRichText(codeLines.join("\n"))
+          rich_text: createPlainRichText(codeLines.join("\n"))
         }
       });
       continue;

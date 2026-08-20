@@ -63,4 +63,43 @@ describe("toNotionBlocks", () => {
   it("빈 Markdown은 빈 블록 목록으로 변환한다", () => {
     expect(toNotionBlocks("\n\n")).toEqual([]);
   });
+
+  it("문단/목록 안의 굵게·기울임·인라인 코드·링크를 Notion 서식으로 변환한다", () => {
+    const markdown = "**굵게** 일반 *기울임* `코드` [링크](https://example.com)";
+
+    expect(toNotionBlocks(markdown)).toEqual([
+      {
+        object: "block",
+        type: "paragraph",
+        paragraph: {
+          rich_text: [
+            { type: "text", text: { content: "굵게" }, annotations: { bold: true } },
+            { type: "text", text: { content: " 일반 " } },
+            { type: "text", text: { content: "기울임" }, annotations: { italic: true } },
+            { type: "text", text: { content: " " } },
+            { type: "text", text: { content: "코드" }, annotations: { code: true } },
+            { type: "text", text: { content: " " } },
+            { type: "text", text: { content: "링크", link: { url: "https://example.com" } } }
+          ]
+        }
+      }
+    ]);
+  });
+
+  it("코드블록 안의 마크다운처럼 보이는 문자는 서식 없이 그대로 남긴다", () => {
+    const markdown = ["```ts", "// **이건 코드 주석이지 굵게가 아니다**", "```"].join("\n");
+
+    expect(toNotionBlocks(markdown)).toEqual([
+      {
+        object: "block",
+        type: "code",
+        code: {
+          language: "typescript",
+          rich_text: [
+            { type: "text", text: { content: "// **이건 코드 주석이지 굵게가 아니다**" } }
+          ]
+        }
+      }
+    ]);
+  });
 });
