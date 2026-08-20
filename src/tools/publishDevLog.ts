@@ -60,7 +60,8 @@ export function createDevLogPublisher(dependencies: PublishDevLogDependencies) {
             date: { start: input.publishedAt ?? formatLocalDate(dependencies.now()) }
           },
           Status: {
-            status: { name: input.status ?? "published" }
+            // 기본값은 draft — 검토 전에 실수로 published로 나가는 걸 막는다.
+            status: { name: input.status ?? "draft" }
           }
         },
         children: toNotionBlocks(content)

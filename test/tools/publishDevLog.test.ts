@@ -28,7 +28,7 @@ describe("createDevLogPublisher", () => {
         Category: { select: { name: "개발" } },
         Tags: { multi_select: [{ name: "MCP" }, { name: "TypeScript" }] },
         PublishedAt: { date: { start: "2026-08-17" } },
-        Status: { status: { name: "published" } }
+        Status: { status: { name: "draft" } }
       },
       children: [
         {
